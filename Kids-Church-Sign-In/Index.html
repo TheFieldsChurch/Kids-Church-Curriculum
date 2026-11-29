@@ -139,37 +139,6 @@ header{background:#5C3D4E;color:#FFFFFF;padding:14px 20px;flex-shrink:0;}
 .lp-detail{font-size:11px;color:var(--muted);}
 .lp-church{font-size:10px;color:var(--muted);margin-top:3px;font-style:italic;}
 
-/* PRINT - desktop Chrome/Firefox with Brother QL-810W driver via USB
-   Set printer default to DK-11209 (62mm x 29mm) landscape in Windows
-   Control Panel > Devices and Printers > Brother QL-810W > Printer Preferences */
-@media print {
-  @page {
-    size: 62mm 29mm landscape;
-    margin: 0;
-  }
-  body > *:not(#labelPrintArea) { display: none !important; }
-  #labelPrintArea { display: block !important; margin: 0; padding: 0; }
-  .print-label {
-    width: 62mm;
-    height: 29mm;
-    padding: 2mm 4mm;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    page-break-after: always;
-    break-after: page;
-    overflow: hidden;
-    box-sizing: border-box;
-  }
-  .pl-name    { font-size: 15pt; font-weight: 800; line-height: 1.1; margin-bottom: 1mm; white-space: nowrap; }
-  .pl-detail  { font-size: 8pt; color: #444; line-height: 1.3; }
-  .pl-contact { font-size: 10pt; color: #444; line-height: 1.3; }
-  .pl-church  { font-size: 6.5pt; color: #888; margin-top: 1mm; }
-}
-#labelPrintArea { display: none; }
-
 /* Keep controls usable with a touch keyboard and in iPad split view. */
 body { min-height: 100dvh; }
 header, .stats-bar, .search-wrap, .quick-scroll, .manage-top, .reg-list, .bottom-btns, .tabs {
@@ -207,6 +176,17 @@ body:has(.modal-overlay.open) { overflow: hidden; }
   .reg-actions { margin-left: 0; }
   .quick-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); }
 }
+[hidden] { display: none !important; }
+.parent-panel { width: 100%; max-width: 520px; margin: 0 auto; padding: 24px 18px; }
+.allergy-select { width: 100%; min-height: 44px; font: inherit; padding: 10px; border: 1px solid #aaa; border-radius: 6px; background: white; }
+.parent-child-card { margin: 16px 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.parent-child-card legend { font-weight: 700; padding: 0 5px; }
+.parent-child-card input[type="checkbox"] { width: 22px; height: 22px; vertical-align: middle; margin-right: 8px; }
+.parent-secondary { width: 100%; margin: 12px 0; min-height: 44px; }
+.parent-panel h2 { margin: 0 0 20px; }
+.parent-panel p { line-height: 1.5; }
+.parent-panel .btn-primary { width: 100%; min-height: 48px; }
+.leader-control { display: block; margin: 8px 0 0 auto; padding: 8px 12px; min-height: 44px; background: transparent; border: 1px solid currentColor; border-radius: 6px; color: white; font: inherit; cursor: pointer; }
 @media print { .app-message { display: none; } }
 </style>
 </head>
@@ -218,18 +198,52 @@ body:has(.modal-overlay.open) { overflow: hidden; }
       <div class="hdr-title">Kids Church Sign-In</div>
       <div class="hdr-sub">The Fields Church</div>
     </div>
-    <div class="hdr-date" id="dateBadge">-</div>
+    <div>
+      <div class="hdr-date" id="dateBadge">-</div>
+      <button type="button" class="leader-control" id="leaderAccessButton" onclick="toggleLeaderAccess()">Leader access</button>
+    </div>
   </div>
 </header>
 
-<div class="tabs">
+<div class="tabs" data-leader-only hidden>
   <button class="tab active" aria-pressed="true" onclick="switchTab('signin')">Sign In</button>
   <button class="tab" aria-pressed="false" onclick="switchTab('manage')">Register</button>
 </div>
-<p class="app-message" id="appMessage" role="status" aria-live="polite">Connecting to Google Sheets…</p>
+<p class="app-message" id="appMessage" role="status" aria-live="polite">Enter your family surname and registered contact number to sign in.</p>
+
+<!-- PARENT SIGN IN -->
+<main id="parentPanel" data-parent-only class="parent-panel">
+  <form id="parentSignInForm" onsubmit="signInAsParent(event)">
+    <h2>Sign your family in</h2>
+    <div class="modal-field"><label for="parent-surname">Family surname</label>
+      <input id="parent-surname" type="text" maxlength="120" autocomplete="off" autocorrect="off" required></div>
+    <div class="modal-field"><label for="parent-contact">Registered parent / guardian contact number</label>
+      <input id="parent-contact" type="tel" maxlength="50" autocomplete="off" required></div>
+    <button id="parentSignInButton" type="submit" class="btn-primary">Find my family</button>
+  </form>
+  <form id="familySignInForm" onsubmit="signInFamily(event)" hidden>
+    <h2>Children attending today</h2>
+    <div id="familyChildren"></div>
+    <button id="familySignInButton" type="submit" class="btn-primary">Sign in selected children</button>
+    <button type="button" class="btn-m btn-m-cancel parent-secondary" onclick="resetParentForm()">Use a different family</button>
+  </form>
+  <button type="button" id="newFamilyButton" class="btn-m btn-m-cancel parent-secondary" onclick="openParentRegistration()">New family / add a child</button>
+  <form id="parentRegistrationForm" onsubmit="registerParentFamily(event)" hidden>
+    <h2>Register new children</h2>
+    <div class="modal-field"><label for="new-parent-guardian">Parent / guardian full name (required)</label>
+      <input id="new-parent-guardian" type="text" maxlength="120" autocomplete="off" required></div>
+    <div class="modal-field"><label for="new-parent-contact">Parent / guardian contact number (required)</label>
+      <input id="new-parent-contact" type="tel" maxlength="50" autocomplete="off" required></div>
+    <div id="newParentChildren"></div>
+    <button type="button" class="btn-m btn-m-cancel parent-secondary" onclick="addParentChild()">Add another child</button>
+    <button id="parentRegisterButton" type="submit" class="btn-primary">Register and sign in</button>
+    <button type="button" class="btn-m btn-m-cancel parent-secondary" onclick="resetParentForm()">Back to family sign-in</button>
+  </form>
+  <p>For changes to details already recorded, please speak to a leader.</p>
+</main>
 
 <!-- SIGN IN -->
-<div class="panel active" id="panel-signin">
+<div class="panel active" id="panel-signin" data-leader-only hidden>
   <div class="stats-bar">
     <div class="stat">
       <div class="stat-val" id="presentCount">0</div>
@@ -251,24 +265,30 @@ body:has(.modal-overlay.open) { overflow: hidden; }
     </div>
   </div>
   <div class="bottom-btns">
-    <button class="btn-full btn-labels" onclick="openLabelModal()">Print Name Tags</button>
+    <button class="btn-full btn-labels" id="signOutAllButton" onclick="signOutAll()" disabled>Sign out all</button>
+    <button class="btn-full btn-labels" id="printTagsButton" hidden onclick="openLabelModal()">Print Name Tags</button>
     <button class="btn-full btn-upload" onclick="loadData(true)">Refresh Attendance</button>
   </div>
 </div>
 
 <!-- REGISTER -->
-<div class="panel" id="panel-manage">
+<div class="panel" id="panel-manage" data-leader-only hidden>
   <div class="manage-top">
     <h2>Add a child manually</h2>
     <div class="form-row">
       <input id="m-name" aria-label="Child’s full name"     type="text" placeholder="Child's full name" autocomplete="off" autocorrect="off">
       <div class="dob-wrap">
-        <label for="m-dob">Date of birth</label>
-        <input id="m-dob" type="date">
+        <label for="m-dob">Date of birth (required)</label>
+        <input id="m-dob" type="date" required>
       </div>
       <input id="m-guardian" aria-label="Parent or guardian" type="text" placeholder="Parent / guardian" autocomplete="off" autocorrect="off">
       <input id="m-contact" aria-label="Contact number"  type="tel"  placeholder="Contact number"    autocomplete="off">
-      <input id="m-medical" aria-label="Medical notes" type="text" placeholder="Allergies / medical notes (optional)" autocomplete="off" autocorrect="off" style="flex:1 1 100%;">
+<div style="flex:1 1 100%;"><div class="modal-field"><label for="m-allergy-status">Does your child have any allergies? (required)</label>
+      <select id="m-allergy-status" class="allergy-select" required onchange="toggleAllergyDetails('m')">
+        <option value="">Please choose</option><option value="no">No</option><option value="yes">Yes</option>
+      </select></div>
+    <div class="modal-field" id="m-allergy-details-wrap" hidden><label for="m-allergy-details">Please give allergy details (required)</label>
+      <input id="m-allergy-details" type="text" maxlength="500" autocomplete="off" disabled></div><div class="modal-field"><label for="m-medical">Other medical notes (optional)</label><input id="m-medical" type="text" maxlength="500" autocomplete="off"></div></div>
       <button class="btn-primary" onclick="addToRegister()">+ Add</button>
     </div>
   </div>
@@ -276,20 +296,26 @@ body:has(.modal-overlay.open) { overflow: hidden; }
 </div>
 
 <!-- NEW PERSON MODAL -->
-<div class="modal-overlay" id="newPersonModal">
+<div class="modal-overlay" id="newPersonModal" data-leader-only hidden>
   <div class="modal-box">
     <h2>New Child</h2>
     <p class="modal-sub">Fill in the details below. We will remember them for next time.</p>
     <div class="modal-field"><label for="np-name">Child's full name</label>
       <input id="np-name" type="text" placeholder="e.g. Emma Smith" autocomplete="off" autocorrect="off"></div>
-    <div class="modal-field"><label for="np-dob">Date of birth</label>
-      <input id="np-dob" type="date"></div>
+    <div class="modal-field"><label for="np-dob">Date of birth (required)</label>
+      <input id="np-dob" type="date" required></div>
     <div class="modal-field"><label for="np-guardian">Parent / guardian name</label>
       <input id="np-guardian" type="text" placeholder="e.g. Sarah Smith" autocomplete="off" autocorrect="off"></div>
     <div class="modal-field"><label for="np-contact">Contact number</label>
       <input id="np-contact" type="tel" placeholder="e.g. 0412 345 678" autocomplete="off"></div>
-    <div class="modal-field"><label for="np-medical">Allergies / Medical Notes</label>
-      <input id="np-medical" type="text" placeholder="e.g. Peanut allergy (leave blank if none)" autocomplete="off" autocorrect="off"></div>
+    <div class="modal-field"><label for="np-allergy-status">Does your child have any allergies? (required)</label>
+      <select id="np-allergy-status" class="allergy-select" required onchange="toggleAllergyDetails('np')">
+        <option value="">Please choose</option><option value="no">No</option><option value="yes">Yes</option>
+      </select></div>
+    <div class="modal-field" id="np-allergy-details-wrap" hidden><label for="np-allergy-details">Please give allergy details (required)</label>
+      <input id="np-allergy-details" type="text" maxlength="500" autocomplete="off" disabled></div>
+    <div class="modal-field"><label for="np-medical">Other medical notes (optional)</label>
+      <input id="np-medical" type="text" maxlength="500" autocomplete="off"></div>
     <p class="app-message modal-message" role="status"></p>
     <div class="modal-actions">
       <button class="btn-m btn-m-cancel" onclick="closeNewPersonModal()">Cancel</button>
@@ -299,7 +325,7 @@ body:has(.modal-overlay.open) { overflow: hidden; }
 </div>
 
 <!-- EDIT MODAL -->
-<div class="modal-overlay" id="editModal">
+<div class="modal-overlay" id="editModal" data-leader-only hidden>
   <div class="modal-box">
     <h2>Edit Child</h2>
     <p class="modal-sub">Update the details below.</p>
@@ -311,8 +337,14 @@ body:has(.modal-overlay.open) { overflow: hidden; }
       <input id="e-guardian" type="text" autocorrect="off"></div>
     <div class="modal-field"><label for="e-contact">Contact number</label>
       <input id="e-contact" type="tel"></div>
-    <div class="modal-field"><label for="e-medical">Allergies / Medical Notes</label>
-      <input id="e-medical" type="text" placeholder="Leave blank if none" autocomplete="off" autocorrect="off"></div>
+    <div class="modal-field"><label for="e-allergy-status">Does your child have any allergies? (required)</label>
+      <select id="e-allergy-status" class="allergy-select" required onchange="toggleAllergyDetails('e')">
+        <option value="">Please choose</option><option value="no">No</option><option value="yes">Yes</option>
+      </select></div>
+    <div class="modal-field" id="e-allergy-details-wrap" hidden><label for="e-allergy-details">Please give allergy details (required)</label>
+      <input id="e-allergy-details" type="text" maxlength="500" autocomplete="off" disabled></div>
+    <div class="modal-field"><label for="e-medical">Other medical notes (optional)</label>
+      <input id="e-medical" type="text" maxlength="500" autocomplete="off"></div>
     <p class="app-message modal-message" role="status"></p>
     <div class="modal-actions">
       <button class="btn-m btn-m-cancel" onclick="closeEditModal()">Cancel</button>
@@ -321,8 +353,23 @@ body:has(.modal-overlay.open) { overflow: hidden; }
   </div>
 </div>
 
+<!-- LEADER PRINT ACCESS -->
+<div class="modal-overlay" id="leaderModal">
+  <form class="modal-box" onsubmit="unlockLeaderAccess(event)">
+    <h2>Leader access</h2>
+    <p class="modal-sub">Enter the leader PIN to access attendance, the register and label printing for one hour.</p>
+    <div class="modal-field"><label for="leader-pin">Leader PIN</label>
+      <input id="leader-pin" type="password" inputmode="numeric" autocomplete="off" required></div>
+    <p class="app-message modal-message" role="status"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-m btn-m-cancel" onclick="closeLeaderModal()">Cancel</button>
+      <button type="submit" id="leaderUnlockButton" class="btn-m btn-m-blue">Unlock leader access</button>
+    </div>
+  </form>
+</div>
+
 <!-- LABEL MODAL -->
-<div class="modal-overlay" id="labelModal">
+<div class="modal-overlay" id="labelModal" data-leader-only hidden>
   <div class="modal-box">
     <h2>Print Name Tags</h2>
     <p class="modal-sub">Tap to select or deselect. All signed-in children are pre-selected.</p>
@@ -336,14 +383,24 @@ body:has(.modal-overlay.open) { overflow: hidden; }
 
 
 <!-- UPDATE PROMPT MODAL -->
-<div class="modal-overlay" id="updatePromptModal">
+<div class="modal-overlay" id="updatePromptModal" data-leader-only hidden>
   <div class="modal-box">
     <h2>Just a quick update</h2>
-    <p class="modal-sub">We are missing a few details for <strong id="upName"></strong>. Please fill these in — we will not ask again.</p>
+    <p class="modal-sub">We are missing a few details for <strong id="upName"></strong>. Please complete the required details.</p>
+    <div id="upGuardianWrap" class="modal-field"><label for="up-guardian">Parent / guardian name (required)</label>
+      <input id="up-guardian" type="text" maxlength="120" autocomplete="off"></div>
+    <div id="upContactWrap" class="modal-field"><label for="up-contact">Contact number (required)</label>
+      <input id="up-contact" type="tel" maxlength="50" autocomplete="off"></div>
     <div id="upDobWrap" class="modal-field"><label for="up-dob">Date of birth</label>
       <input id="up-dob" type="date"></div>
-    <div class="modal-field"><label for="up-medical">Allergies / Medical Notes</label>
-      <input id="up-medical" type="text" placeholder="Leave blank if none" autocomplete="off" autocorrect="off"></div>
+    <div class="modal-field"><label for="up-allergy-status">Does your child have any allergies? (required)</label>
+      <select id="up-allergy-status" class="allergy-select" required onchange="toggleAllergyDetails('up')">
+        <option value="">Please choose</option><option value="no">No</option><option value="yes">Yes</option>
+      </select></div>
+    <div class="modal-field" id="up-allergy-details-wrap" hidden><label for="up-allergy-details">Please give allergy details (required)</label>
+      <input id="up-allergy-details" type="text" maxlength="500" autocomplete="off" disabled></div>
+    <div class="modal-field"><label for="up-medical">Other medical notes (optional)</label>
+      <input id="up-medical" type="text" maxlength="500" autocomplete="off"></div>
     <p class="app-message modal-message" role="status"></p>
     <div class="modal-actions">
       <button class="btn-m btn-m-cancel" onclick="skipUpdatePrompt()">Skip for now</button>
@@ -352,7 +409,6 @@ body:has(.modal-overlay.open) { overflow: hidden; }
   </div>
 </div>
 
-<div id="labelPrintArea"></div>
 
 <script>
 var serviceDay = '';
@@ -360,6 +416,340 @@ var busy = false;
 var registry = [];
 var signedIn  = [];
 var editingId = null;
+var leaderToken = '';
+var leaderAccessExpiresAt = 0;
+var leaderExpiryTimer = null;
+var leaderWindows = [];
+var leaderUnlockRequest = 0;
+var parentFamilyToken = '';
+var parentFamilyChildren = [];
+var parentRegistrationId = '';
+var parentRegistrationChildren = [];
+var parentRequestVersion = 0;
+
+function setLeaderView(unlocked) {
+  document.querySelectorAll('[data-leader-only]').forEach(function(element) { element.hidden = !unlocked; });
+  document.querySelectorAll('[data-parent-only]').forEach(function(element) { element.hidden = unlocked; });
+  document.getElementById('printTagsButton').hidden = !unlocked;
+  document.getElementById('leaderAccessButton').textContent = unlocked ? 'Lock leader access' : 'Leader access';
+  if (unlocked) { resetParentForm(); switchTab('signin'); }
+}
+
+function signInAsParent(event) {
+  event.preventDefault();
+  var button = document.getElementById('parentSignInButton');
+  if (button.disabled || !parentConnectionAvailable()) return;
+  var surname = document.getElementById('parent-surname').value.trim();
+  var contact = document.getElementById('parent-contact').value.trim();
+  if (!surname || !contact) return;
+  var version = ++parentRequestVersion;
+  var leaderVersion = leaderUnlockRequest;
+  button.disabled = true;
+  showToast('Finding your family…');
+  google.script.run.withSuccessHandler(function(result) {
+    if (version !== parentRequestVersion || leaderVersion !== leaderUnlockRequest || leaderUnlocked()) return;
+    button.disabled = false;
+    showToast(result.message, !result.success);
+    if (result.success) showParentFamily(result);
+  }).withFailureHandler(function() {
+    if (version !== parentRequestVersion || leaderVersion !== leaderUnlockRequest || leaderUnlocked()) return;
+    button.disabled = false;
+    showToast('Could not find your family. Please try again or speak to a leader.', true);
+  }).parentFindFamily({ surname: surname, contact: contact });
+}
+
+function parentConnectionAvailable() {
+  if (window.google && google.script && google.script.run) return true;
+  showToast('Open the church sign-in link to sign in.', true);
+  return false;
+}
+
+function showParentFamily(result) {
+  parentFamilyToken = result.familyToken;
+  parentFamilyChildren = result.children;
+  document.getElementById('parentSignInForm').hidden = true;
+  document.getElementById('familySignInForm').hidden = false;
+  document.getElementById('familyChildren').innerHTML = parentFamilyChildren.map(function(child, index) {
+    var prefix = 'family-' + index;
+    var checked = child.status !== 'out';
+    var fields = '';
+    if (child.requiredFields.indexOf('dob') !== -1) fields += '<div class="modal-field"><label for="' + prefix + '-dob">Date of birth (required)</label><input class="family-required-field" id="' + prefix + '-dob" type="date"></div>';
+    if (child.requiredFields.indexOf('guardian') !== -1) fields += '<div class="modal-field"><label for="' + prefix + '-guardian">Parent / guardian name (required)</label><input class="family-required-field" id="' + prefix + '-guardian" type="text" maxlength="120" autocomplete="off"></div>';
+    if (child.requiredFields.indexOf('allergyStatus') !== -1) fields += '<div class="modal-field"><label for="' + prefix + '-allergy-status">Does your child have any allergies? (required)</label><select class="family-required-field allergy-select" id="' + prefix + '-allergy-status" onchange="updateFamilyChildFields(' + index + ')"><option value="">Please choose</option><option value="no">No</option><option value="yes">Yes</option></select></div>';
+    if (child.requiredFields.indexOf('allergyStatus') !== -1 || child.requiredFields.indexOf('allergyDetails') !== -1) fields += '<div class="modal-field" id="' + prefix + '-allergy-details-wrap" hidden><label for="' + prefix + '-allergy-details">Please give allergy details (required)</label><input class="family-required-field" id="' + prefix + '-allergy-details" type="text" maxlength="500" autocomplete="off"></div>';
+    return '<fieldset class="parent-child-card" id="family-child-' + index + '"><legend><label><input type="checkbox" id="' + prefix + '-selected" onchange="updateFamilyChildFields(' + index + ')"' + (checked ? ' checked' : ' disabled') + '> ' + esc(child.name) + '</label></legend>'
+      + (child.status === 'in' ? '<p>Already signed in today.</p>' : '')
+      + (child.status === 'out' ? '<p>Already signed out today. Please speak to a leader if they are returning.</p>' : '')
+      + '<div id="' + prefix + '-missing">' + (fields ? '<p>Please complete these missing details.</p>' + fields : '') + '</div></fieldset>';
+  }).join('');
+  parentFamilyChildren.forEach(function(_, index) { updateFamilyChildFields(index); });
+}
+
+function updateFamilyChildFields(index) {
+  var child = parentFamilyChildren[index];
+  var prefix = 'family-' + index;
+  var selected = document.getElementById(prefix + '-selected').checked;
+  document.getElementById(prefix + '-missing').hidden = !selected;
+  document.querySelectorAll('#family-child-' + index + ' .family-required-field').forEach(function(input) {
+    input.disabled = !selected;
+    input.required = selected;
+  });
+  var details = document.getElementById(prefix + '-allergy-details');
+  if (details) {
+    var status = document.getElementById(prefix + '-allergy-status');
+    var needsDetails = selected && (child.requiredFields.indexOf('allergyDetails') !== -1 || (status && status.value === 'yes'));
+    document.getElementById(prefix + '-allergy-details-wrap').hidden = !needsDetails;
+    details.disabled = !needsDetails;
+    details.required = needsDetails;
+    if (!needsDetails) details.value = '';
+  }
+}
+
+function signInFamily(event) {
+  event.preventDefault();
+  var button = document.getElementById('familySignInButton');
+  if (button.disabled || !parentConnectionAvailable()) return;
+  var selected = [];
+  var details = {};
+  parentFamilyChildren.forEach(function(child, index) {
+    var prefix = 'family-' + index;
+    var checkbox = document.getElementById(prefix + '-selected');
+    if (!checkbox.checked || checkbox.disabled) return;
+    selected.push(child.ref);
+    var values = {};
+    ['dob', 'guardian', 'allergyStatus', 'allergyDetails'].forEach(function(field) {
+      var id = field === 'allergyStatus' ? 'allergy-status' : field === 'allergyDetails' ? 'allergy-details' : field;
+      var input = document.getElementById(prefix + '-' + id);
+      if (input && !input.disabled) values[field] = input.value.trim();
+    });
+    details[child.ref] = values;
+  });
+  if (!selected.length) { showToast('Select at least one child to sign in.', true); return; }
+  var version = parentRequestVersion;
+  var leaderVersion = leaderUnlockRequest;
+  button.disabled = true;
+  showToast('Saving family sign-in…');
+  google.script.run.withSuccessHandler(function(result) {
+    if (version !== parentRequestVersion || leaderVersion !== leaderUnlockRequest || leaderUnlocked()) return;
+    button.disabled = false;
+    if (result.success || result.restart) resetParentForm();
+    showToast(result.message, !result.success);
+  }).withFailureHandler(function() {
+    if (version !== parentRequestVersion || leaderVersion !== leaderUnlockRequest || leaderUnlocked()) return;
+    button.disabled = false;
+    showToast('Could not save family sign-in. Please try again or speak to a leader.', true);
+  }).parentSignInFamily({ familyToken: parentFamilyToken, selected: selected, details: details });
+}
+
+function newParentReference() {
+  var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes).map(function(byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+}
+
+function openParentRegistration() {
+  var contact = document.getElementById('parent-contact').value.trim();
+  resetParentForm();
+  parentRegistrationId = newParentReference();
+  document.getElementById('parentSignInForm').hidden = true;
+  document.getElementById('parentRegistrationForm').hidden = false;
+  document.getElementById('newFamilyButton').hidden = true;
+  document.getElementById('new-parent-contact').value = contact;
+  addParentChild();
+  showToast('Add the new children attending today. They will be registered and signed in together.');
+}
+
+function addParentChild() {
+  if (parentRegistrationChildren.length >= 20) { showToast('Please speak to a leader to add more children.', true); return; }
+  var ref = newParentReference();
+  var prefix = 'new-parent-' + ref;
+  parentRegistrationChildren.push({ ref: ref, prefix: prefix });
+  document.getElementById('newParentChildren').insertAdjacentHTML('beforeend',
+    '<fieldset class="parent-child-card" id="' + prefix + '-card"><legend>New child</legend>'
+    + '<div class="modal-field"><label for="' + prefix + '-name">Child’s full name (required)</label><input id="' + prefix + '-name" type="text" maxlength="120" autocomplete="off" required></div>'
+    + '<div class="modal-field"><label for="' + prefix + '-dob">Date of birth (required)</label><input id="' + prefix + '-dob" type="date" required></div>'
+    + '<div class="modal-field"><label for="' + prefix + '-allergy-status">Does your child have any allergies? (required)</label><select id="' + prefix + '-allergy-status" class="allergy-select" onchange="toggleAllergyDetails(\'' + prefix + '\')" required><option value="">Please choose</option><option value="no">No</option><option value="yes">Yes</option></select></div>'
+    + '<div class="modal-field" id="' + prefix + '-allergy-details-wrap" hidden><label for="' + prefix + '-allergy-details">Please give allergy details (required)</label><input id="' + prefix + '-allergy-details" type="text" maxlength="500" autocomplete="off" disabled></div>'
+    + '<div class="modal-field"><label for="' + prefix + '-medical">Other medical notes (optional)</label><input id="' + prefix + '-medical" type="text" maxlength="500" autocomplete="off"></div>'
+    + '<button type="button" class="btn-m btn-m-cancel" id="' + prefix + '-remove" onclick="removeParentChild(\'' + ref + '\')">Remove child</button></fieldset>');
+  updateParentRemoveButtons();
+}
+
+function removeParentChild(ref) {
+  if (parentRegistrationChildren.length <= 1) return;
+  var child = parentRegistrationChildren.find(function(entry) { return entry.ref === ref; });
+  if (!child) return;
+  document.getElementById(child.prefix + '-card').remove();
+  parentRegistrationChildren = parentRegistrationChildren.filter(function(entry) { return entry.ref !== ref; });
+  updateParentRemoveButtons();
+}
+
+function updateParentRemoveButtons() {
+  parentRegistrationChildren.forEach(function(child) {
+    document.getElementById(child.prefix + '-remove').disabled = parentRegistrationChildren.length <= 1;
+  });
+}
+
+function registerParentFamily(event) {
+  event.preventDefault();
+  var button = document.getElementById('parentRegisterButton');
+  if (button.disabled || !parentConnectionAvailable()) return;
+  var children = [];
+  for (var i = 0; i < parentRegistrationChildren.length; i++) {
+    var child = parentRegistrationChildren[i];
+    var allergy = allergyFormValues(child.prefix);
+    if (!allergy) return;
+    children.push({ ref: child.ref, name: document.getElementById(child.prefix + '-name').value.trim(),
+      dob: document.getElementById(child.prefix + '-dob').value, allergyStatus: allergy.allergyStatus,
+      allergyDetails: allergy.allergyDetails, medical: document.getElementById(child.prefix + '-medical').value.trim() });
+  }
+  if (!children.length) { showToast('Add at least one child.', true); return; }
+  var version = parentRequestVersion;
+  var leaderVersion = leaderUnlockRequest;
+  button.disabled = true;
+  showToast('Saving new children and sign-ins…');
+  google.script.run.withSuccessHandler(function(result) {
+    if (version !== parentRequestVersion || leaderVersion !== leaderUnlockRequest || leaderUnlocked()) return;
+    button.disabled = false;
+    if (result.success) resetParentForm();
+    showToast(result.message, !result.success);
+  }).withFailureHandler(function() {
+    if (version !== parentRequestVersion || leaderVersion !== leaderUnlockRequest || leaderUnlocked()) return;
+    button.disabled = false;
+    showToast('Could not save the new children. Please try again or speak to a leader.', true);
+  }).parentRegisterFamily({ registrationId: parentRegistrationId, children: children,
+    guardian: document.getElementById('new-parent-guardian').value.trim(), contact: document.getElementById('new-parent-contact').value.trim() });
+}
+
+function resetParentForm() {
+  parentRequestVersion++;
+  parentFamilyToken = '';
+  parentFamilyChildren = [];
+  parentRegistrationId = '';
+  parentRegistrationChildren = [];
+  document.getElementById('parentSignInForm').reset();
+  document.getElementById('parentSignInForm').hidden = false;
+  document.getElementById('familySignInForm').hidden = true;
+  document.getElementById('familyChildren').innerHTML = '';
+  document.getElementById('parentRegistrationForm').reset();
+  document.getElementById('parentRegistrationForm').hidden = true;
+  document.getElementById('newParentChildren').innerHTML = '';
+  document.getElementById('newFamilyButton').hidden = false;
+  ['parentSignInButton', 'familySignInButton', 'parentRegisterButton'].forEach(function(id) { document.getElementById(id).disabled = false; });
+}
+
+function toggleAllergyDetails(prefix) {
+  var yes = document.getElementById(prefix + '-allergy-status').value === 'yes';
+  document.getElementById(prefix + '-allergy-details-wrap').hidden = !yes;
+  var input = document.getElementById(prefix + '-allergy-details');
+  input.required = yes;
+  input.disabled = !yes;
+  if (!yes) input.value = '';
+}
+
+function allergyFormValues(prefix) {
+  var allergyStatus = document.getElementById(prefix + '-allergy-status').value;
+  var allergyDetails = document.getElementById(prefix + '-allergy-details').value.trim();
+  if (!allergyStatus) { alert('Please answer whether your child has any allergies.'); return null; }
+  if (allergyStatus === 'yes' && !allergyDetails) { alert('Please enter allergy details.'); return null; }
+  return { allergyStatus: allergyStatus, allergyDetails: allergyStatus === 'yes' ? allergyDetails : '' };
+}
+
+function medicalBadges(child) {
+  var html = child.allergyStatus === 'yes' ? '<div class="medical-badge">&#9888; Allergies: ' + esc(child.allergyDetails) + '</div>' : '';
+  if (child.medical) html += '<div class="medical-badge">&#9888; Medical notes: ' + esc(child.medical) + '</div>';
+  return html;
+}
+
+function leaderUnlocked() {
+  return !!leaderToken && Date.now() < leaderAccessExpiresAt;
+}
+
+function toggleLeaderAccess() {
+  if (leaderUnlocked()) {
+    lockLeaderAccess();
+    showToast('Leader access locked. This device is ready for parent sign-in.');
+    return;
+  }
+  openFormModal('leaderModal');
+  document.getElementById('leader-pin').focus();
+}
+
+function closeLeaderModal() {
+  leaderUnlockRequest++;
+  document.getElementById('leader-pin').value = '';
+  document.getElementById('leaderModal').classList.remove('open');
+}
+
+function unlockLeaderAccess(event) {
+  event.preventDefault();
+  var button = document.getElementById('leaderUnlockButton');
+  if (button.disabled) return;
+  if (!window.google || !google.script || !google.script.run) {
+    showToast('Open the deployed app to unlock leader access.', true);
+    return;
+  }
+  var pin = document.getElementById('leader-pin').value;
+  document.getElementById('leader-pin').value = '';
+  button.disabled = true;
+  var requestId = ++leaderUnlockRequest;
+  google.script.run.withSuccessHandler(function(result) {
+    button.disabled = false;
+    if (requestId !== leaderUnlockRequest) {
+      if (result && result.token) google.script.run.withFailureHandler(function() {}).lockLeaderAccess(result.token);
+      return;
+    }
+    closeLeaderModal();
+    if (!result || !result.token || result.expiresAt <= Date.now()) {
+      showToast('Could not unlock leader access. Please try again.', true);
+      return;
+    }
+    leaderToken = result.token;
+    leaderAccessExpiresAt = result.expiresAt;
+    clearTimeout(leaderExpiryTimer);
+    leaderExpiryTimer = setTimeout(function() {
+      lockLeaderAccess();
+      showToast('Leader access has timed out. Enter the PIN to unlock it again.');
+    }, Math.max(0, leaderAccessExpiresAt - Date.now()));
+    setLeaderView(true);
+    showToast('Leader access unlocked for one hour. Lock leader access before handing this device to parents.');
+    loadData(true);
+  }).withFailureHandler(function(error) {
+    button.disabled = false;
+    if (requestId !== leaderUnlockRequest) return;
+    showToast(error && error.message ? error.message : 'Could not unlock leader access.', true);
+  }).authoriseLeader(pin);
+}
+
+function lockLeaderAccess() {
+  var token = leaderToken;
+  leaderToken = '';
+  busy = false;
+  leaderAccessExpiresAt = 0;
+  clearTimeout(leaderExpiryTimer);
+  leaderExpiryTimer = null;
+  registry = [];
+  signedIn = [];
+  serviceDay = '';
+  editingId = null;
+  pendingSignInId = null;
+  resetParentForm();
+  document.getElementById('quickScroll').innerHTML = '';
+  document.getElementById('regList').innerHTML = '';
+  document.getElementById('labelGrid').innerHTML = '';
+  delete document.getElementById('labelModal').dataset.present;
+  document.querySelectorAll('.modal-overlay').forEach(function(modal) { modal.classList.remove('open'); });
+  document.querySelectorAll('[data-leader-only] input, [data-leader-only] select, .modal-overlay input').forEach(function(input) { input.value = ''; });
+  setLeaderView(false);
+  closeLeaderModal();
+  closeLabelModal();
+  leaderWindows.forEach(function(tab) { if (!tab.closed) tab.close(); });
+  leaderWindows = [];
+  updateHeader();
+  if (token && window.google && google.script && google.script.run) {
+    google.script.run.withFailureHandler(function() {}).lockLeaderAccess(token);
+  }
+}
+
 
 function calcAge(dob) {
   if (!dob) return '';
@@ -390,6 +780,12 @@ function calcAge(dob) {
 }
 
 function api(params, onSaved, quiet) {
+  if (!leaderUnlocked()) {
+    showToast('Leader access is locked. Enter the PIN to use leader controls.', true);
+    return;
+  }
+  var requestedToken = leaderToken;
+  params.leaderToken = requestedToken;
   if (busy) {
     if (params.action !== 'getAll') showToast('Please wait for Google Sheets, then try again.');
     return;
@@ -408,6 +804,7 @@ function api(params, onSaved, quiet) {
   var mutating = params.action !== 'getAll';
   if (mutating) showToast('Saving to Google Sheets…');
   google.script.run.withSuccessHandler(function(result) {
+    if (requestedToken !== leaderToken || !leaderUnlocked()) return;
     busy = false;
     var changed = serviceDay !== result.day ||
       JSON.stringify(registry) !== JSON.stringify(result.registry) ||
@@ -425,9 +822,12 @@ function api(params, onSaved, quiet) {
     }
     if (onSaved) onSaved();
   }).withFailureHandler(function(error) {
+    if (requestedToken !== leaderToken || !leaderUnlocked()) return;
     busy = false;
     hideLoading();
-    showToast(error && error.message ? error.message : 'Could not reach Google Sheets. Refresh before trying again.', true);
+    var message = error && error.message ? error.message : 'Could not reach Google Sheets. Refresh before trying again.';
+    if (message.indexOf('Leader access is locked') !== -1) lockLeaderAccess();
+    showToast(message, true);
   }).attendanceRequest(params);
 }
 
@@ -448,6 +848,7 @@ function esc(s) {
 }
 
 function switchTab(name) {
+  if (!leaderUnlocked()) return;
   var names = ['signin','manage'];
   var tabs  = document.querySelectorAll('.tab');
   names.forEach(function(n, i){
@@ -461,13 +862,16 @@ function switchTab(name) {
 }
 
 function updateHeader() {
-  document.getElementById('dateBadge').textContent = serviceDay ? serviceDay.split('-').reverse().join('/') : '—';
+  document.getElementById('dateBadge').textContent = serviceDay ? serviceDay.split('-').reverse().join('/') :
+    new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
   var present = signedIn.filter(function(c){ return c.status === 'in'; }).length;
   document.getElementById('presentCount').textContent = present;
   document.getElementById('registeredCount').textContent = registry.length;
+  document.getElementById('signOutAllButton').disabled = present === 0;
 }
 
 function loadData(fromButton) {
+  if (!leaderUnlocked()) return;
   if (!fromButton && document.querySelector('.modal-overlay.open')) return;
   api({action:'getAll'}, null, !fromButton && !!serviceDay);
 }
@@ -483,6 +887,7 @@ function actionId(id) { return encodeURIComponent(id).replace(/'/g, '%27'); }
 function surname(n) { var p = n.trim().split(' '); return p[p.length-1]; }
 
 function renderQuick() {
+  if (!leaderUnlocked()) return;
   var scroll  = document.getElementById('quickScroll');
   var query   = (document.getElementById('searchBox').value || '').toLowerCase().trim();
   hideLoading();
@@ -540,7 +945,7 @@ function cardHtml(child, entry, state) {
     cls = 'signed-in'; statusText = 'In since ' + esc(entry.timeIn);
     btns = '<div class="qc-btn-row">'
       + '<button class="qc-so" onclick="event.stopPropagation();quickSignOut(\'' + id + '\')">Sign Out</button>'
-      + '<button class="qc-lbl" onclick="event.stopPropagation();printOneLabel(\'' + id + '\')">Label</button>'
+      + (leaderUnlocked() ? '<button class="qc-lbl" onclick="event.stopPropagation();printOneLabel(\'' + id + '\')">Label</button>' : '')
       + '</div>';
   } else if (state === 'signed-out') {
     cls = 'signed-out'; statusText = 'Left ' + esc(entry.timeOut);
@@ -553,7 +958,7 @@ function cardHtml(child, entry, state) {
     + '<div class="qc-name">' + esc(child.name) + '</div>'
     + '<div class="qc-detail">' + (age ? 'Age ' + esc(age) : '') + (age && child.guardian ? ' - ' : '') + esc(child.guardian) + '</div>'
     + '<div class="qc-status">' + statusText + '</div>'
-    + (child.medical ? '<div class="medical-badge">&#9888; ' + esc(child.medical) + '</div>' : '')
+    + medicalBadges(child)
     + btns + '</' + tag + '>';
 }
 
@@ -562,7 +967,8 @@ function cardHtml(child, entry, state) {
 var pendingSignInId = null;
 
 function needsUpdate(child) {
-  return !child.dob || String(child.dob).trim() === '';
+  return !child.dob || !child.guardian || !child.contact || !child.allergyStatus ||
+    (child.allergyStatus === 'yes' && !child.allergyDetails);
 }
 
 function openUpdatePrompt(child) {
@@ -578,10 +984,18 @@ function openUpdatePrompt(child) {
     document.getElementById('up-dob').value = '';
   }
   document.getElementById('up-medical').value = child.medical || '';
+  document.getElementById('up-guardian').value = child.guardian || '';
+  document.getElementById('up-contact').value = child.contact || '';
+  document.getElementById('upGuardianWrap').hidden = !!child.guardian;
+  document.getElementById('upContactWrap').hidden = !!child.contact;
+  document.getElementById('up-allergy-status').value = child.allergyStatus || '';
+  document.getElementById('up-allergy-details').value = child.allergyDetails || '';
+  toggleAllergyDetails('up');
   openFormModal('updatePromptModal');
 }
 
 function openFormModal(id) {
+  if (id !== 'leaderModal' && !leaderUnlocked()) return;
   var modal = document.getElementById(id);
   modal.querySelector('.modal-message').textContent = '';
   modal.classList.add('open');
@@ -600,9 +1014,12 @@ function saveUpdatePrompt() {
   if (!child) return;
   var dob = document.getElementById('up-dob').value || child.dob;
   if (!dob) { alert('Please enter a date of birth.'); return; }
+  var allergy = allergyFormValues('up');
+  if (!allergy) return;
   api({
     action:'updateChild', id:child.id, name:child.name, dob:dob,
-    guardian:child.guardian, contact:child.contact,
+    guardian:document.getElementById('up-guardian').value.trim(), contact:document.getElementById('up-contact').value.trim(),
+    allergyStatus:allergy.allergyStatus, allergyDetails:allergy.allergyDetails,
     medical:document.getElementById('up-medical').value
   }, function() {
     document.getElementById('updatePromptModal').classList.remove('open');
@@ -626,6 +1043,13 @@ function doQuickSignIn(regId) {
   api({action:'signIn', registryId:regId});
 }
 
+function signOutAll() {
+  if (!leaderUnlocked() || busy) return;
+  var count = signedIn.filter(function(child) { return child.status === 'in'; }).length;
+  if (!count) { showToast('Everyone is already signed out.'); return; }
+  if (confirm('Sign out all ' + count + ' children still present?')) api({ action: 'signOutAll' });
+}
+
 function quickSignOut(regId) {
   api({action:'signOut', registryId:decodeURIComponent(regId)});
 }
@@ -639,6 +1063,9 @@ function openNewPersonModal() {
   document.getElementById('np-contact').value = '';
   openFormModal('newPersonModal');
   document.getElementById('np-medical').value = '';
+  document.getElementById('np-allergy-status').value = '';
+  document.getElementById('np-allergy-details').value = '';
+  toggleAllergyDetails('np');
 }
 function closeNewPersonModal(){ document.getElementById('newPersonModal').classList.remove('open'); }
 
@@ -652,15 +1079,18 @@ function signInNewChild() {
   if (!dob)      { alert('Please enter a date of birth.'); return; }
   if (!guardian) { alert('Please enter a parent or guardian name.'); return; }
   if (!contact)  { alert('Please enter a contact number.'); return; }
-  api({action:'addAndSignIn', name:name, dob:dob, guardian:guardian, contact:contact, medical:medical}, closeNewPersonModal);
+  var allergy = allergyFormValues('np');
+  if (!allergy) return;
+  api({action:'addAndSignIn', name:name, dob:dob, guardian:guardian, contact:contact, medical:medical, allergyStatus:allergy.allergyStatus, allergyDetails:allergy.allergyDetails}, closeNewPersonModal);
 }
 
 /* REGISTER */
 function renderRegister() {
+  if (!leaderUnlocked()) return;
   var list = document.getElementById('regList');
   if (!registry.length) {
     list.innerHTML = '<div class="empty-state"><div class="icon">&#128103;</div>'
-      + '<p>No children registered yet.<br>They appear here after their first sign-in.</p></div>';
+      + '<p>No children registered yet.<br>Add a child here or use New Child.</p></div>';
     return;
   }
   var sorted = registry.slice().sort(function(a,b){ return surname(a.name).localeCompare(surname(b.name)); });
@@ -670,7 +1100,7 @@ function renderRegister() {
     return '<div class="reg-item">'
       + '<div><div class="ri-name">' + esc(c.name) + '</div>'
       + '<div class="ri-detail">' + (age ? 'Age ' + esc(age) + dobDisplay : '') + (age ? ' - ' : '') + esc(c.guardian) + (c.contact ? ' - ' + esc(c.contact) : '') + '</div>'
-      + (c.medical ? '<div class="medical-badge" style="margin-top:5px;">&#9888; ' + esc(c.medical) + '</div>' : '') + '</div>'
+      + medicalBadges(c) + '</div>'
       + '<div class="reg-actions">'
         + '<button class="btn-edit" onclick="openEdit(\'' + actionId(c.id) + '\')">Edit</button>'
         + '<button class="btn-rm"   onclick="removeFromRegister(\'' + actionId(c.id) + '\')">Remove</button>'
@@ -685,10 +1115,13 @@ function addToRegister() {
   var contact  = document.getElementById('m-contact').value.trim();
   var medical  = document.getElementById('m-medical').value.trim();
   if (!name||!dob||!guardian||!contact){ alert('Please fill in name, date of birth, guardian and contact.'); return; }
-  api({action:'addChild', name:name, dob:dob, guardian:guardian, contact:contact, medical:medical}, function() {
-    ['name','dob','guardian','contact','medical'].forEach(function(field) {
+  var allergy = allergyFormValues('m');
+  if (!allergy) return;
+  api({action:'addChild', name:name, dob:dob, guardian:guardian, contact:contact, medical:medical, allergyStatus:allergy.allergyStatus, allergyDetails:allergy.allergyDetails}, function() {
+    ['name','dob','guardian','contact','medical','allergy-status','allergy-details'].forEach(function(field) {
       document.getElementById('m-' + field).value = '';
     });
+    toggleAllergyDetails('m');
   });
 }
 
@@ -733,6 +1166,9 @@ function openEdit(id) {
   document.getElementById('e-guardian').value = c.guardian;
   document.getElementById('e-contact').value  = c.contact || '';
   document.getElementById('e-medical').value  = c.medical || '';
+  document.getElementById('e-allergy-status').value = c.allergyStatus || '';
+  document.getElementById('e-allergy-details').value = c.allergyDetails || '';
+  toggleAllergyDetails('e');
   openFormModal('editModal');
 }
 function closeEditModal(){ document.getElementById('editModal').classList.remove('open'); editingId = null; }
@@ -744,33 +1180,174 @@ function saveEdit() {
   var dob      = document.getElementById('e-dob').value;
   var guardian = document.getElementById('e-guardian').value.trim();
   var contact  = document.getElementById('e-contact').value.trim();
+  var medical = document.getElementById('e-medical').value.trim();
   if (!name||!dob||!guardian||!contact){ alert('Please fill in all fields.'); return; }
-  api({action:'updateChild', id:editingId, name:name, dob:dob, guardian:guardian, contact:contact, medical:medical}, closeEditModal);
+  var allergy = allergyFormValues('e');
+  if (!allergy) return;
+  api({action:'updateChild', id:editingId, name:name, dob:dob, guardian:guardian, contact:contact, medical:medical, allergyStatus:allergy.allergyStatus, allergyDetails:allergy.allergyDetails}, closeEditModal);
 }
 
-/* LABEL PRINT - desktop Chrome/Firefox with USB Brother QL-810W driver.
-   Uses window.print() directly on the page - no popup needed.
-   @page size is respected by desktop browsers with proper printer drivers. */
+/* Use fixed-size PDF pages so mobile printing does not paginate HTML. */
+function labelImage(child) {
+  var canvas = document.createElement('canvas');
+  canvas.width = 732;
+  canvas.height = 343;
+  var context = canvas.getContext('2d');
+  if (!context) throw new Error('Your browser could not create the label image.');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#000000';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  var age = child.dob ? calcAge(child.dob) : (child.age || '');
+  var details = (age !== '' ? 'Age ' + age + ' – ' : '') + (child.guardian || '');
+  var lines = [
+    { text: child.name, size: 58, weight: 'bold', y: 88 },
+    { text: details, size: 32, weight: 'normal', y: 153 },
+    { text: child.contact || '', size: 42, weight: 'normal', y: 207 },
+    { text: 'The Fields Church – Kids Church', size: 27, weight: 'normal', y: 263 }
+  ];
+  lines.forEach(function(line) {
+    var text = String(line.text || '').replace(/\s+/g, ' ').trim();
+    context.font = line.weight + ' ' + line.size + 'px Arial, sans-serif';
+    // Scale long fields within the printable width without dropping characters.
+    context.fillText(text, canvas.width / 2, line.y, 638);
+  });
+  var binary = atob(canvas.toDataURL('image/jpeg', 1).split(',')[1]);
+  return Uint8Array.from(binary, function(character) { return character.charCodeAt(0); });
+}
 
-function buildPrintArea(list) {
-  document.getElementById('labelPrintArea').innerHTML = list.map(function(c){
-    var age = c.dob ? calcAge(c.dob) : (c.age || '');
-    return '<div class="print-label">'
-      + '<div class="pl-name">'    + esc(c.name) + '</div>'
-      + '<div class="pl-detail">'  + (age ? 'Age ' + esc(age) + ' – ' : '') + esc(c.guardian) + '</div>'
-      + (c.contact ? '<div class="pl-contact">' + esc(c.contact) + '</div>' : '')
-      + '<div class="pl-church">The Fields Church – Kids Church</div>'
-      + '</div>';
-  }).join('');
+function buildLabelsPdf(list) {
+  var encoder = new TextEncoder();
+  var chunks = [];
+  var offsets = [0];
+  var length = 0;
+  var width = (62 * 72 / 25.4).toFixed(5);
+  var height = (29 * 72 / 25.4).toFixed(5);
+  function append(value) {
+    var bytes = typeof value === 'string' ? encoder.encode(value) : value;
+    chunks.push(bytes);
+    length += bytes.length;
+  }
+  function startObject(id) {
+    offsets[id] = length;
+    append(id + ' 0 obj\n');
+  }
+  append('%PDF-1.4\n');
+  startObject(1);
+  append('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  startObject(2);
+  var pageReferences = list.map(function(_, index) { return (3 + index * 3) + ' 0 R'; });
+  append('<< /Type /Pages /Count ' + list.length + ' /Kids [' + pageReferences.join(' ') + '] >>\nendobj\n');
+  list.forEach(function(child, index) {
+    var pageId = 3 + index * 3;
+    var imageId = pageId + 1;
+    var contentId = pageId + 2;
+    var jpeg = labelImage(child);
+    startObject(pageId);
+    append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + width + ' ' + height + '] '
+      + '/Resources << /XObject << /Label ' + imageId + ' 0 R >> >> '
+      + '/Contents ' + contentId + ' 0 R >>\nendobj\n');
+    startObject(imageId);
+    append('<< /Type /XObject /Subtype /Image /Width 732 /Height 343 '
+      + '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
+    append(jpeg);
+    append('\nendstream\nendobj\n');
+    var commands = 'q\n' + width + ' 0 0 ' + height + ' 0 0 cm\n/Label Do\nQ\n';
+    startObject(contentId);
+    append('<< /Length ' + encoder.encode(commands).length + ' >>\nstream\n' + commands + 'endstream\nendobj\n');
+  });
+  var crossReference = length;
+  append('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n');
+  offsets.slice(1).forEach(function(offset) {
+    append(String(offset).padStart(10, '0') + ' 00000 n \n');
+  });
+  append('trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + crossReference + '\n%%EOF\n');
+  return new Blob(chunks, { type: 'application/pdf' });
 }
 
 function openPrintWindow(list) {
-  buildPrintArea(list);
-  window.print();
+  if (!leaderUnlocked()) {
+    showToast('Leader access is locked. Enter the leader PIN to print.', true);
+    return;
+  }
+  if (!list.length) return;
+  // Open during the tap, before creating the PDF, to preserve popup permission.
+  var printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    showToast('Allow pop-ups for this app, then tap Label again.', true);
+    return;
+  }
+  leaderWindows = leaderWindows.filter(function(tab) { return !tab.closed; });
+  leaderWindows.push(printWindow);
+  var requestedToken = leaderToken;
+  printWindow.document.body.textContent = 'Preparing name tags…';
+  google.script.run.withSuccessHandler(function(result) {
+    if (printWindow.closed || requestedToken !== leaderToken || !leaderUnlocked()) {
+      if (!printWindow.closed) printWindow.close();
+      return;
+    }
+    renderPrintWindow(printWindow, result.labels);
+  }).withFailureHandler(function(error) {
+    if (!printWindow.closed) printWindow.close();
+    var message = error && error.message ? error.message : 'Could not prepare the name tags. Please try again.';
+    if (message.indexOf('Leader access is locked') !== -1) lockLeaderAccess();
+    showToast(message, true);
+  }).attendanceRequest({ action: 'getLabels', day: serviceDay, leaderToken: requestedToken,
+    registryIds: list.map(function(child) { return child.registryId; }) });
+}
+
+function renderPrintWindow(printWindow, list) {
+  try {
+    printWindow.document.open();
+    printWindow.document.write('<!DOCTYPE html><html lang="en"><head>'
+      + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+      + '<title>Print Kids Church Name Tags</title>'
+      + '<style>body{font:18px Arial,sans-serif;margin:24px;line-height:1.5;max-width:520px;}'
+      + 'button{background:#3D2535;color:white;padding:14px 20px;border:0;border-radius:8px;font:inherit;cursor:pointer;}'
+      + 'button:disabled{opacity:.6;}p{margin:16px 0;}</style></head><body>'
+      + '<h1>Name tags ready</h1><p>' + list.length + (list.length === 1 ? ' label' : ' labels') + ', 62 × 29 mm.</p>'
+      + '<button id="share-labels" type="button">Print name tags</button>'
+      + '<p id="print-status" role="status">Tap Print name tags, then choose Print in the share sheet and select Brother QL-810W.</p>'
+      + '<p>Return to the sign-in tab when finished.</p></body></html>');
+    printWindow.document.close();
+    var labelFile = new printWindow.File([buildLabelsPdf(list)], 'Kids-Church-Name-Tags.pdf', { type: 'application/pdf' });
+    var shareData = { files: [labelFile] };
+    var printButton = printWindow.document.getElementById('share-labels');
+    var printStatus = printWindow.document.getElementById('print-status');
+    // Call the destination tab's share API directly from its button tap.
+    printButton.addEventListener('click', async function() {
+      if (!leaderUnlocked()) {
+        printStatus.textContent = 'Leader access is locked. Return to sign-in and unlock leader access.';
+        return;
+      }
+      try {
+        if (!printWindow.navigator.share || !printWindow.navigator.canShare ||
+            !printWindow.navigator.canShare(shareData)) {
+          printStatus.textContent = 'This browser cannot open the PDF share sheet.';
+          return;
+        }
+        printButton.disabled = true;
+        await printWindow.navigator.share(shareData);
+        printStatus.textContent = 'To open the print options again, tap Print name tags.';
+      } catch (error) {
+        printStatus.textContent = error.name === 'AbortError' ? 'Ready to print.' :
+          'Could not open the print options. ' + error.message;
+      } finally {
+        printButton.disabled = false;
+      }
+    });
+    printWindow.opener = null;
+    showToast('Name tags ready. Tap Print name tags in the new tab, then choose Print.');
+  } catch (error) {
+    printWindow.close();
+    showToast('Could not create the name tags. Please try again. ' + error.message, true);
+  }
 }
 
 /* LABELS */
 function openLabelModal() {
+  if (!leaderUnlocked()) return;
   if (!signedIn.length){ alert('No children are signed in today.'); return; }
   var grid = document.getElementById('labelGrid');
   grid.innerHTML = signedIn.map(function(c, i){
@@ -786,6 +1363,7 @@ function openLabelModal() {
 }
 function closeLabelModal(){ document.getElementById('labelModal').classList.remove('open'); }
 function printLabels() {
+  if (!leaderUnlocked()) return;
   var present = JSON.parse(document.getElementById('labelModal').dataset.present || '[]');
   var selected = present.filter(function(_, i){
     var el = document.getElementById('lp-' + i); return el && el.classList.contains('selected');
@@ -795,6 +1373,7 @@ function printLabels() {
   openPrintWindow(selected);
 }
 function printOneLabel(regId) {
+  if (!leaderUnlocked()) return;
   regId = decodeURIComponent(regId);
   var entry = null;
   for (var i = 0; i < signedIn.length; i++){ if (signedIn[i].registryId === regId){ entry = signedIn[i]; break; } }
@@ -804,13 +1383,17 @@ function printOneLabel(regId) {
 
 
 /* MODAL BACKDROPS */
-['newPersonModal','editModal','labelModal','updatePromptModal'].forEach(function(id){
+['newPersonModal','editModal','labelModal','updatePromptModal','leaderModal'].forEach(function(id){
   document.getElementById(id).addEventListener('click', function(e){
-    if (e.target === this) this.classList.remove('open');
+    if (e.target === this) {
+      if (id === 'leaderModal') closeLeaderModal();
+      else this.classList.remove('open');
+    }
   });
 });
 
 /* INIT */
+setLeaderView(false);
 updateHeader();
 loadData();
 window.addEventListener('focus', function() { loadData(); });
